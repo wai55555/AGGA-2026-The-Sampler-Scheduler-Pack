@@ -25,18 +25,21 @@ BRIDGE_POWERS = {
 
 def _edge_mask(latent: torch.Tensor, strength: float = 2.0) -> torch.Tensor:
     dy = torch.cat(
-        (torch.zeros_like(latent[:, :, :1, :]), (latent[:, :, 1:, :] - latent[:, :, :-1, :]).abs()),
-        dim=2,
+        (torch.zeros_like(latent[..., :1, :]), (latent[..., 1:, :] - latent[..., :-1, :]).abs()),
+        dim=-2,
     )
     dx = torch.cat(
-        (torch.zeros_like(latent[:, :, :, :1]), (latent[:, :, :, 1:] - latent[:, :, :, :-1]).abs()),
-        dim=3,
+        (torch.zeros_like(latent[..., :1]), (latent[..., 1:] - latent[..., :-1]).abs()),
+        dim=-1,
     )
     return ((dx + dy).mean(dim=1, keepdim=True) * strength).clamp(0.0, 1.0)
 
 
 def _high_frequency(latent: torch.Tensor) -> torch.Tensor:
-    return latent - F.avg_pool2d(latent, kernel_size=3, stride=1, padding=1)
+    height, width = latent.shape[-2:]
+    planes = latent.reshape(-1, 1, height, width)
+    blurred = F.avg_pool2d(planes, kernel_size=3, stride=1, padding=1)
+    return latent - blurred.reshape_as(latent)
 
 
 def _report_step(
@@ -270,8 +273,9 @@ def sample_agga_pixel_master(model, x, sigmas, extra_args=None, callback=None, d
         if i == total_steps - 1:
             height, width = denoised.shape[-2:]
             small_size = (max(1, int(height / 1.88)), max(1, int(width / 1.88)))
-            pixelated = F.interpolate(denoised, size=small_size, mode="area")
-            x = F.interpolate(pixelated, size=(height, width), mode="nearest")
+            planes = denoised.reshape(-1, 1, height, width)
+            pixelated = F.interpolate(planes, size=small_size, mode="area")
+            x = F.interpolate(pixelated, size=(height, width), mode="nearest").reshape_as(denoised)
         _report_step(callback, x, denoised, i, sigma)
 
     return x
