@@ -23,7 +23,9 @@ BRIDGE_POWERS = {
     "ultra": (1.5, 0.6),
 }
 
+
 def _edge_mask(latent: torch.Tensor, strength: float = 2.0) -> torch.Tensor:
+    """Measure spatial edges per frame in both image and video latents."""
     dy = torch.cat(
         (torch.zeros_like(latent[..., :1, :]), (latent[..., 1:, :] - latent[..., :-1, :]).abs()),
         dim=-2,
@@ -36,6 +38,7 @@ def _edge_mask(latent: torch.Tensor, strength: float = 2.0) -> torch.Tensor:
 
 
 def _high_frequency(latent: torch.Tensor) -> torch.Tensor:
+    # Pool each spatial plane independently. Anima latents include a time axis.
     height, width = latent.shape[-2:]
     planes = latent.reshape(-1, 1, height, width)
     blurred = F.avg_pool2d(planes, kernel_size=3, stride=1, padding=1)
@@ -50,6 +53,7 @@ def _report_step(
     sigma: torch.Tensor,
 ) -> None:
     if callback is not None:
+        # ComfyUI consumes the denoised prediction for previews and denoised output.
         callback({"x": x, "denoised": denoised, "i": i, "sigma": sigma})
 
 
@@ -125,6 +129,7 @@ def _dpmpp_2m_step(x, denoised, old_denoised, sigma, sigma_next, sigma_previous)
     h = torch.log(sigma / sigma_next)
     ratio = sigma_next / sigma
     denoised_d = denoised
+    # A repeated previous sigma provides no interval for the multistep correction.
     if old_denoised is not None and sigma_previous != sigma:
         h_last = torch.log(sigma_previous / sigma)
         r = h / h_last
@@ -273,6 +278,7 @@ def sample_agga_pixel_master(model, x, sigmas, extra_args=None, callback=None, d
         if i == total_steps - 1:
             height, width = denoised.shape[-2:]
             small_size = (max(1, int(height / 1.88)), max(1, int(width / 1.88)))
+            # Resize only height and width, keeping any time axis intact.
             planes = denoised.reshape(-1, 1, height, width)
             pixelated = F.interpolate(planes, size=small_size, mode="area")
             x = F.interpolate(pixelated, size=(height, width), mode="nearest").reshape_as(denoised)
@@ -321,6 +327,7 @@ def sample_agga_smart_combo(
             engine = current_engine
 
         if engine != current_engine:
+            # Multistep history is valid only within the same solver.
             old_denoised = None
         current_engine = engine
 
@@ -379,6 +386,7 @@ def sample_agga_universal_bridge(
             denoised = denoised * (1.0 + (scale_ratio - 1.0) * influence * scale_strength)
             denoised = denoised + (target_dna["mean"] - source_dna["mean"]) * influence * mean_strength
             if magnitude < 0.88:
+                # Amplify contrast around the mean so flat latents stay bounded.
                 mean = denoised.mean()
                 denoised = mean + (denoised - mean) * (0.95 / magnitude.clamp_min(1e-6))
 

@@ -115,6 +115,7 @@ def get_sigmas_ays_anchor(n, sigma_min, sigma_max, device="cpu"):
     alpha = positions - low
     reference_log = reference.log()
     log_shape = torch.lerp(reference_log[low], reference_log[high], alpha)
+    # Use the reference curve's shape with the active model's sigma bounds.
     normalized = (log_shape - reference_log[0]) / (reference_log[-1] - reference_log[0])
     warped = steps + 0.15 * torch.sin(steps * math.pi)
     warped = torch.cummax(warped, dim=0).values
