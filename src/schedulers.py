@@ -85,12 +85,11 @@ def get_sigmas_pixel_staircase(n, sigma_min, sigma_max, device="cpu", hold_steps
 
 def get_sigmas_pixel_staircase_v2(n, sigma_min, sigma_max, device="cpu", hold_steps=3, decay=0.985):
     steps, _, _ = _base_sigmas(n, sigma_min, sigma_max, device)
-    level_count = max(2, math.ceil(n / hold_steps))
-    group = torch.floor(steps * (level_count - 1))
-    within_group = steps * (n - 1) % hold_steps
-    within_group = within_group / max(hold_steps - 1, 1)
-    level = (group + within_group * (1.0 - decay)) / (level_count - 1)
-    level = level.clamp(0.0, 1.0)
+    indices = torch.arange(n, device=device)
+    group = torch.div(indices, hold_steps, rounding_mode="floor")
+    within_group = indices.remainder(hold_steps)
+    level = group + within_group * (1.0 - decay) / hold_steps
+    level = level / level[-1].clamp_min(1e-12)
     return _log_curve(n, sigma_min, sigma_max, level, device)
 
 
