@@ -1,6 +1,8 @@
 # AGGA 2026: The Sampler & Scheduler Pack
 ### Intelligent Rendering Engine for Stable Diffusion (A1111 / Forge)
 
+Using ComfyUI? See the [ComfyUI installation and usage guide](README_ComfyUI.md).
+
 [![AGGA Engine](https://img.shields.io/badge/AGGA-Engine_2026-blueviolet?style=for-the-badge)](#) [![Python](https://img.shields.io/badge/Python-3.10%2B-blue?style=for-the-badge)](#) [![Architecture](https://img.shields.io/badge/Architecture-Latent_Injection-orange?style=for-the-badge)](#)
 ---
 

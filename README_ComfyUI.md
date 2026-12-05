@@ -8,7 +8,7 @@ Clone this repository into `ComfyUI/custom_nodes`, then restart ComfyUI:
 
 ```shell
 cd ComfyUI/custom_nodes
-git clone --branch comfyui-support https://github.com/wai55555/AGGA-2026-The-Sampler-Scheduler-Pack.git
+git clone https://github.com/wai55555/AGGA-2026-The-Sampler-Scheduler-Pack.git
 ```
 
 No extra Python packages are required.
