@@ -116,12 +116,14 @@ def sample_agga_dmd_turbo_landing(model, x, sigmas, extra_args=None, callback=No
 def _dpmpp_2m_step(x, denoised, old_denoised, sigma, sigma_next, sigma_previous):
     if sigma_next <= 0:
         return denoised
+    if sigma_next == sigma:
+        return x
 
     h = torch.log(sigma / sigma_next)
     ratio = sigma_next / sigma
     denoised_d = denoised
-    if old_denoised is not None:
-        h_last = torch.log(sigma_previous / sigma).clamp_min(1e-12)
+    if old_denoised is not None and sigma_previous != sigma:
+        h_last = torch.log(sigma_previous / sigma)
         r = h / h_last
         denoised_d = (1.0 + 1.0 / (2.0 * r)) * denoised - old_denoised / (2.0 * r)
     return ratio * x - torch.expm1(-h) * denoised_d
@@ -357,7 +359,7 @@ def sample_agga_universal_bridge(
         sigma, sigma_next = sigmas[i], sigmas[i + 1]
         progress = i / max(total_steps, 1)
         denoised = torch.nan_to_num(model(x, sigma * s_in, **extra_args), nan=0.0, posinf=4.0, neginf=-4.0)
-        magnitude = denoised.std()
+        magnitude = denoised.std(correction=0)
         if source_dna is None:
             source_name = min(DNA_LIBRARY, key=lambda key: abs(DNA_LIBRARY[key]["std"] - magnitude.item()))
             source_dna = DNA_LIBRARY[source_name]
@@ -373,7 +375,8 @@ def sample_agga_universal_bridge(
             denoised = denoised * (1.0 + (scale_ratio - 1.0) * influence * scale_strength)
             denoised = denoised + (target_dna["mean"] - source_dna["mean"]) * influence * mean_strength
             if magnitude < 0.88:
-                denoised = denoised * (0.95 / (magnitude + 1e-6))
+                mean = denoised.mean()
+                denoised = mean + (denoised - mean) * (0.95 / magnitude.clamp_min(1e-6))
 
         derivative = (x - denoised) / sigma.clamp_min(1e-4)
         x = x + derivative * (sigma_next - sigma)

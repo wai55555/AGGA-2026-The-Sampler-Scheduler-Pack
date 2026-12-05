@@ -16,8 +16,10 @@ def _append_zero(sigmas: torch.Tensor) -> torch.Tensor:
 
 
 def _log_curve(n: int, sigma_min: float, sigma_max: float, warped_steps: torch.Tensor, device="cpu") -> torch.Tensor:
-    _, sigma_min_tensor, sigma_max_tensor = _base_sigmas(n, sigma_min, sigma_max, device)
+    steps, sigma_min_tensor, sigma_max_tensor = _base_sigmas(n, sigma_min, sigma_max, device)
     warped_steps = warped_steps.clamp(0.0, 1.0)
+    # Keep a small decrease on plateaus for multistep solvers.
+    warped_steps = torch.lerp(warped_steps, steps, 0.01)
     sigmas = sigma_max_tensor * torch.pow(sigma_min_tensor / sigma_max_tensor, warped_steps)
     if n == 1:
         sigmas[0] = sigma_max_tensor
